@@ -1,0 +1,9 @@
+# Local Android build outputs & machine-specific config
+android/local.properties
+android/.gradle/
+android/build/
+android/app/build/
+*.apk
+*.jks
+*.keystore
+.DS_Store

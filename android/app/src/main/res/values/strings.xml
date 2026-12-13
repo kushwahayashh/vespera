@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Vespa TV</string>
+    <string name="home_service_name">Vespa Home Button</string>
+    <string name="home_service_description">Redirects the remote Home button and TV startup to Vespa TV without needing ADB or Developer options.</string>
+</resources>

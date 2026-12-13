@@ -1,0 +1,46 @@
+plugins {
+    id 'com.android.application'
+}
+
+android {
+    namespace 'com.vespera.tvlauncher'
+    compileSdk 34
+
+    defaultConfig {
+        applicationId 'com.vespera.tvlauncher'
+        minSdk 26
+        targetSdk 34
+        versionCode = (project.findProperty('appVersionCode') ?: '1').toString().toInteger()
+        versionName = (project.findProperty('appVersionName') ?: '1.0.0').toString()
+    }
+
+    signingConfigs {
+        release {
+            def ksPath = System.getenv('VESPA_KEYSTORE_PATH')
+            if (ksPath && file(ksPath).exists()) {
+                storeFile file(ksPath)
+                storePassword System.getenv('VESPA_KEYSTORE_PASS')
+                keyAlias System.getenv('VESPA_KEY_ALIAS')
+                keyPassword System.getenv('VESPA_KEY_PASS')
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled true
+            shrinkResources false
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+            def ksPath = System.getenv('VESPA_KEYSTORE_PATH')
+            signingConfig = (ksPath && file(ksPath).exists()) ? signingConfigs.release : signingConfigs.debug
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
+
+dependencies {
+}

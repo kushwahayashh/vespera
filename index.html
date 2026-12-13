@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Vespa TV</title>
+<link rel="stylesheet" href="style.css">
+<script defer src="icons.js"></script>
+<script defer src="app.js"></script>
+</head>
+<body>
+<div class="wall"></div>
+<main>
+<header>
+<div><div class="clock"><time></time><small></small></div><div id="date"></div><figure><blockquote></blockquote><figcaption></figcaption></figure></div>
+<nav aria-label="Launcher controls">
+<button id="source" title="Select input" aria-haspopup="dialog"></button>
+<button id="settings" title="Settings"></button>
+<button id="exit" title="Exit to Android TV" aria-label="Exit to Android TV"></button>
+</nav>
+</header>
+<section>
+<div class="bar"><h1 id="appTitle">My apps</h1><button id="leaveLibrary" hidden>← Back</button></div>
+<div id="moveHint" hidden>Choose a position with the arrows, then press OK. Back cancels.</div>
+<div id="apps"></div>
+</section>
+</main>
+<section id="system" hidden>
+ <h1>Android TV</h1>
+ <p>Favorite apps</p>
+ <div id="favorites"><button class="tile" id="vespa">Vespa</button></div>
+</section>
+<section id="splash" hidden>
+ <button id="back">← Back</button>
+ <div id="brand"></div>
+</section>
+<output id="notice" role="status" hidden></output>
+<dialog aria-labelledby="panelTitle"><div class="bar"><h2 id="panelTitle"></h2><button id="close" title="Close"></button></div><div id="panel"></div></dialog>
+</body></html>
