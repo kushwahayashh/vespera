@@ -98,7 +98,60 @@ const quotes=[
  ['And if thou gaze long into an abyss, the abyss will also gaze into thee.', 'Friedrich Nietzsche',4363]
 ]
 
-const wallpapers=['horizon','day','dusk']
+const wallEl=$('.wall')
+let repoWallpapers=[]
+let wallIndex=Number.isInteger(pref.wallIndex)?pref.wallIndex:0
+let lastRotateAt=Date.now()
+const ROTATE_MS=5*60*1000
+
+function applyWallpaper(url){
+ if(!url){
+  wallEl.style.backgroundImage=''
+  return
+ }
+ const img=new Image()
+ img.onload=()=>{wallEl.style.backgroundImage=`url("${url}")`}
+ img.src=url
+}
+
+function loadCachedWallpapers(){
+ if(native){
+  try{repoWallpapers=JSON.parse(native.getWallpapersJson()||'[]')}catch{repoWallpapers=[]}
+ }else{
+  repoWallpapers=['wallpapers/wallpaper-1.jpg','wallpapers/wallpaper-2.jpg','wallpapers/wallpaper-3.jpg']
+ }
+ if(repoWallpapers.length){
+  wallIndex=wallIndex%repoWallpapers.length
+  applyWallpaper(repoWallpapers[wallIndex])
+ }else{
+  applyWallpaper(null)
+ }
+}
+
+function nextWallpaper(){
+ if(!repoWallpapers.length) return
+ wallIndex=(wallIndex+1)%repoWallpapers.length
+ pref.wallIndex=wallIndex
+ save()
+ lastRotateAt=Date.now()
+ applyWallpaper(repoWallpapers[wallIndex])
+}
+
+window.vesperaWallpapersUpdated=(raw,changed,forced)=>{
+ try{
+  const list=JSON.parse(raw||'[]')
+  if(list.length){
+   repoWallpapers=list
+   if(wallIndex>=repoWallpapers.length) wallIndex=0
+   applyWallpaper(repoWallpapers[wallIndex])
+  }
+  if(forced){
+   const btn=$('#syncWallBtn')
+   if(btn) btn.innerHTML=`Sync wallpapers <b>${repoWallpapers.length}</b>`
+   notify(changed?`Updated ${repoWallpapers.length} wallpapers`:`${repoWallpapers.length} wallpapers up to date`)
+  }
+ }catch{}
+}
 
 function update(){
  const now=new Date(),h=now.getHours()
@@ -112,9 +165,12 @@ function update(){
  $('figcaption').textContent='— '+author
  const day=pref.auto?h>=6&&h<18:!!pref.day
  document.body.classList.toggle('day',day)
- const wall=pref.wall||'horizon'
- document.body.dataset.wall=pref.auto?(day?'day':'dusk'):wall
+ if(pref.rotate!==false&&repoWallpapers.length>1&&Date.now()-lastRotateAt>=ROTATE_MS){
+  nextWallpaper()
+ }
 }
+loadCachedWallpapers()
+if(native) native.syncWallpapers(false)
 update()
 setInterval(update,10000)
 
@@ -312,9 +368,8 @@ dialog.addEventListener('close',()=>{
  dialog.classList.remove('compact')
 })
 
-function wallLabel(){
- const w=pref.wall||'horizon'
- return w[0].toUpperCase()+w.slice(1)
+function wallCountLabel(){
+ return repoWallpapers.length?`${wallIndex+1}/${repoWallpapers.length}`:'Default'
 }
 
 // Update state shared between Settings UI and native callbacks
@@ -366,32 +421,41 @@ window.vesperaUpdateError=msg=>{
 $('#settings').onclick=()=>{
  dialog.classList.add('compact')
  const redirectOn=native?native.isHomeRedirectEnabled():false
+ const rotateOn=pref.rotate!==false
  const nativeRows=native?`
+  <button id="syncWallBtn">Sync wallpapers <b>${repoWallpapers.length}</b></button>
   <button id="homeRedirect">Home redirect <b>${redirectOn?'Active':'Off'}</b></button>
   <button id="wifiSettings">Wi-Fi</button>
   <button id="tvSettings">TV settings</button>
   <button id="updateBtn">${pendingUpdateUrl?'Update app <b>Ready</b>':'Check for updates'}</button>
  `:''
  show('Settings',`
-  <button id="auto">Auto day/night <b>${pref.auto?'On':'Off'}</b></button>
-  <button id="wallBtn">Wallpaper <b>${wallLabel()}</b></button>
+  <button id="wallBtn">Next wallpaper <b>${wallCountLabel()}</b></button>
+  <button id="rotateBtn">Auto-change wallpaper <b>${rotateOn?'On':'Off'}</b></button>
   <button id="format">24-hour clock <b>${pref.full?'On':'Off'}</b></button>
   ${nativeRows}
   <button id="reset">Reset app order</button>
  `)
 
- for(const [id,key] of [['auto','auto'],['format','full']]){
-  $('#'+id).onclick=()=>{
-   pref[key]=!pref[key];save();update();$('#'+id+' b').textContent=pref[key]?'On':'Off'
-  }
- }
  $('#wallBtn').onclick=()=>{
-  pref.auto=false
-  const cur=wallpapers.indexOf(pref.wall||'horizon')
-  pref.wall=wallpapers[(cur+1)%wallpapers.length]
-  save();update()
-  $('#wallBtn b').textContent=wallLabel()
-  $('#auto b').textContent='Off'
+  if(!repoWallpapers.length){
+   notify('No repo wallpapers synced yet')
+   return
+  }
+  nextWallpaper()
+  $('#wallBtn b').textContent=wallCountLabel()
+ }
+ $('#rotateBtn').onclick=()=>{
+  pref.rotate=pref.rotate===false?true:false
+  save()
+  $('#rotateBtn b').textContent=pref.rotate?'On':'Off'
+ }
+ $('#format').onclick=()=>{
+  pref.full=!pref.full;save();update();$('#format b').textContent=pref.full?'On':'Off'
+ }
+ if($('#syncWallBtn')) $('#syncWallBtn').onclick=()=>{
+  $('#syncWallBtn b').textContent='…'
+  native.syncWallpapers(true)
  }
  if($('#homeRedirect')) $('#homeRedirect').onclick=()=>{
   dialog.close()
@@ -533,6 +597,7 @@ window.vesperaRefreshApps=()=>{
 }
 window.vesperaOnResume=()=>{
  update()
+ if(native) native.syncWallpapers(false)
 }
 window.vesperaOpenInputs=()=>{
  if(!dialog.open) openInputsDialog()

@@ -293,6 +293,124 @@ public class TvBridge {
             "https://github.com/kushwahayashh/vespera/releases/latest/download/version.json";
     private static final String LATEST_APK_URL =
             "https://github.com/kushwahayashh/vespera/releases/latest/download/vespa-tv-latest.apk";
+    private static final String WALLPAPERS_API_URL =
+            "https://api.github.com/repos/kushwahayashh/vespera/contents/wallpapers";
+    private static final long WALLPAPER_SYNC_INTERVAL_MS = 5 * 60 * 1000L;
+
+    private volatile long lastWallpaperSyncMs = 0L;
+    private volatile boolean syncingWallpapers = false;
+
+    private File wallpaperDir() {
+        File dir = new File(activity.getFilesDir(), "wallpapers");
+        if (!dir.exists()) dir.mkdirs();
+        return dir;
+    }
+
+    @JavascriptInterface
+    public String getWallpapersJson() {
+        JSONArray arr = new JSONArray();
+        File[] files = wallpaperDir().listFiles();
+        if (files != null) {
+            List<File> list = new ArrayList<>();
+            for (File f : files) {
+                if (f.isFile() && isImageFile(f.getName())) list.add(f);
+            }
+            Collections.sort(list, Comparator.comparing(File::getName));
+            for (File f : list) {
+                arr.put("https://vespera.local/wallpaper/" + Uri.encode(f.getName()));
+            }
+        }
+        return arr.toString();
+    }
+
+    @JavascriptInterface
+    public void syncWallpapers(boolean force) {
+        long now = System.currentTimeMillis();
+        if (syncingWallpapers) return;
+        if (!force && now - lastWallpaperSyncMs < WALLPAPER_SYNC_INTERVAL_MS) return;
+        syncingWallpapers = true;
+        new Thread(() -> {
+            boolean changed = false;
+            try {
+                HttpURLConnection conn = openWithRedirects(WALLPAPERS_API_URL, 12000);
+                conn.setRequestProperty("Accept", "application/vnd.github+json");
+                int code = conn.getResponseCode();
+                if (code != 200) throw new RuntimeException("HTTP " + code);
+                ByteArrayOutputStream baos = new ByteArrayOutputStream();
+                try (InputStream in = new BufferedInputStream(conn.getInputStream())) {
+                    byte[] buf = new byte[4096];
+                    int n;
+                    while ((n = in.read(buf)) > 0) baos.write(buf, 0, n);
+                }
+                conn.disconnect();
+
+                JSONArray items = new JSONArray(new String(baos.toByteArray(), StandardCharsets.UTF_8));
+                File dir = wallpaperDir();
+                Set<String> expectedNames = new HashSet<>();
+
+                for (int i = 0; i < items.length(); i++) {
+                    JSONObject item = items.optJSONObject(i);
+                    if (item == null || !"file".equals(item.optString("type"))) continue;
+                    String name = item.optString("name", "");
+                    String sha = item.optString("sha", "");
+                    String dlUrl = item.optString("download_url", "");
+                    if (!isImageFile(name) || dlUrl.isEmpty()) continue;
+
+                    String safeName = name.replaceAll("[^a-zA-Z0-9._-]", "_");
+                    String shortSha = sha.length() >= 8 ? sha.substring(0, 8) : sha;
+                    String cachedName = shortSha + "_" + safeName;
+                    expectedNames.add(cachedName);
+
+                    File target = new File(dir, cachedName);
+                    if (!target.exists() || target.length() == 0) {
+                        downloadFile(dlUrl, target);
+                        changed = true;
+                    }
+                }
+
+                // Remove wallpapers that were deleted or replaced in the GitHub repo
+                File[] existing = dir.listFiles();
+                if (existing != null && !expectedNames.isEmpty()) {
+                    for (File f : existing) {
+                        if (!expectedNames.contains(f.getName())) {
+                            if (f.delete()) changed = true;
+                        }
+                    }
+                }
+                lastWallpaperSyncMs = System.currentTimeMillis();
+            } catch (Exception ignored) {
+            } finally {
+                syncingWallpapers = false;
+                String json = JSONObject.quote(getWallpapersJson());
+                activity.evalJs("window.vesperaWallpapersUpdated && window.vesperaWallpapersUpdated(" + json + "," + changed + "," + force + ")");
+            }
+        }).start();
+    }
+
+    private void downloadFile(String urlStr, File dest) throws Exception {
+        File tmp = new File(dest.getParentFile(), dest.getName() + ".tmp");
+        HttpURLConnection conn = openWithRedirects(urlStr, 20000);
+        int code = conn.getResponseCode();
+        if (code != 200) {
+            conn.disconnect();
+            throw new RuntimeException("HTTP " + code);
+        }
+        try (InputStream in = new BufferedInputStream(conn.getInputStream());
+             FileOutputStream out = new FileOutputStream(tmp)) {
+            byte[] buf = new byte[16384];
+            int n;
+            while ((n = in.read(buf)) > 0) out.write(buf, 0, n);
+        }
+        conn.disconnect();
+        if (dest.exists()) dest.delete();
+        tmp.renameTo(dest);
+    }
+
+    private static boolean isImageFile(String name) {
+        String lower = name.toLowerCase();
+        return lower.endsWith(".jpg") || lower.endsWith(".jpeg")
+                || lower.endsWith(".png") || lower.endsWith(".webp");
+    }
 
     @JavascriptInterface
     public String getVersion() {

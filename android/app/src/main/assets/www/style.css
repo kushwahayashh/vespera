@@ -5,9 +5,7 @@
 *{box-sizing:border-box}
 body{margin:0;background:#09090b;color:white;font:500 1.35vw "Source Code Pro",monospace;--glass:#ffffff1c;--shade:#09090bed}
 .wall,.wall:before,.wall:after{position:fixed;inset:0;content:"";z-index:-1}
-.wall{background:#000 url(horizon.png) center calc(50% - 12vh)/cover no-repeat;transition:background-image .5s}
-body[data-wall="day"] .wall{background-image:url(day.png);background-position:center}
-body[data-wall="dusk"] .wall{background-image:url(dusk.png);background-position:center}
+.wall{background:#000 url(horizon.png) center/cover no-repeat;transition:background-image .6s ease}
 .wall:before{background:#060d21;opacity:.13;transition:opacity .6s}
 .day .wall:before{opacity:0}
 .day{--glass:#00000066;--shade:#0a0a0cdf}

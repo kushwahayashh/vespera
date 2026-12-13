@@ -26,6 +26,8 @@ import android.webkit.WebViewClient;
 
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
+import java.io.File;
+import java.io.FileInputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.util.HashMap;
@@ -229,6 +231,21 @@ public class MainActivity extends Activity {
                         new ByteArrayInputStream(new byte[0]));
             }
 
+            if (path.startsWith("/wallpaper/")) {
+                String name = Uri.decode(path.substring("/wallpaper/".length()));
+                if (!name.isEmpty() && !name.contains("/") && !name.contains("..")) {
+                    File f = new File(new File(getFilesDir(), "wallpapers"), name);
+                    if (f.isFile()) {
+                        try {
+                            return corsResponse(mimeType(name), new FileInputStream(f));
+                        } catch (IOException ignored) {
+                        }
+                    }
+                }
+                return new WebResourceResponse("text/plain", "UTF-8", 404, "Not Found", null,
+                        new ByteArrayInputStream(new byte[0]));
+            }
+
             return super.shouldInterceptRequest(view, request);
         }
     }
@@ -284,6 +301,7 @@ public class MainActivity extends Activity {
         if (path.endsWith(".js")) return "application/javascript";
         if (path.endsWith(".png")) return "image/png";
         if (path.endsWith(".jpg") || path.endsWith(".jpeg")) return "image/jpeg";
+        if (path.endsWith(".webp")) return "image/webp";
         if (path.endsWith(".svg")) return "image/svg+xml";
         if (path.endsWith(".otf")) return "font/otf";
         if (path.endsWith(".ttf")) return "font/ttf";
